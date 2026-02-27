@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ReceptionStatus;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Reception extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'number',
+        'expected_date',
+        'arrival_date',
+        'truck_plate',
+        'status',
+        'supplier_id',
+        'created_by',
+        'quay_location_id',
+    ];
+
+    protected $casts = [
+        'expected_date' => 'date',
+        'arrival_date'  => 'date',
+        'status'        => ReceptionStatus::class, // ✅ cast enum
+    ];
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function quay()
+    {
+        return $this->belongsTo(Location::class, 'quay_location_id');
+    }
+
+    public function lines()
+    {
+        return $this->hasMany(ReceptionLine::class);
+    }
+
+    use App\Models\Document;
+
+public function documents()
+{
+    return $this->morphMany(Document::class, 'documentable');
+}
+}

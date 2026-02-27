@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Inventory extends Model
+{
+  protected $fillable = [
+        'number',
+        'type',
+        'start_date',
+        'status',
+        'warehouse_id',
+        'launched_by',
+        'validated_by',
+        'launched_at',
+        'validated_at'
+    ];
+
+    public function lines()
+    {
+        return $this->hasMany(InventoryLine::class);
+    }
+
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function launchedBy()
+    {
+        return $this->belongsTo(User::class, 'launched_by');
+    }
+
+    public function validatedBy()
+    {
+        return $this->belongsTo(User::class, 'validated_by');
+    }
+
+    use App\Models\Document;
+
+public function documents()
+{
+    return $this->morphMany(Document::class, 'documentable');
+}
+}
