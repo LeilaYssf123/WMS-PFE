@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Document;
 
 class Inventory extends Model
 {
@@ -37,8 +39,6 @@ class Inventory extends Model
     {
         return $this->belongsTo(User::class, 'validated_by');
     }
-
-    use App\Models\Document;
 
 public function documents()
 {
