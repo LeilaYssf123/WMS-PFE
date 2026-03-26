@@ -15,7 +15,11 @@ class UserController extends Controller
      */
     public function index()
     {
-        return response()->json(User::select('id', 'name', 'email', 'role', 'created_at')->latest()->get());
+        return response()->json(
+            User::select('id', 'name', 'email', 'role', 'avatar','last_login_at','is_online', 'created_at')
+                ->latest()
+                ->get()
+        );
     }
 
     /**
@@ -24,21 +28,28 @@ class UserController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:6'],
-            'role' => ['required', 'string', 'in:ADMIN,USER']
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email',
+            'password' => 'required|min:6',
+            'role' => 'required|string|in:ADMIN,USER,SUPER_ADMIN',
+            'avatar' => 'nullable|image|max:2048'
         ]);
 
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => $validated['role'],
-        ]);
+        // upload avatar
+        if ($request->hasFile('avatar')) {
+
+            $path = $request->file('avatar')->store('avatars', 'public');
+
+            $validated['avatar'] = $path;
+        }
+
+        // hash password
+        $validated['password'] = Hash::make($validated['password']);
+
+        $user = User::create($validated);
 
         return response()->json([
-            'message' => 'Utilisateur créé avec succès.',
+            'message' => 'User created successfully',
             'user' => $user
         ], 201);
     }
@@ -62,22 +73,25 @@ class UserController extends Controller
                 'sometimes',
                 'required',
                 'email',
-                'max:255',
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
             'password' => ['nullable', 'string', 'min:6'],
-            'role' => ['sometimes', 'required', 'string', 'in:ADMIN,USER']
+            'role' => ['sometimes', 'required', 'string', 'in:ADMIN,USER,SUPER_ADMIN'],
+            'avatar' => ['nullable', 'image', 'max:2048']
         ]);
 
-        $user->name = $validated['name'] ?? $user->name;
-        $user->email = $validated['email'] ?? $user->email;
-        $user->role = $validated['role'] ?? $user->role;
+        if ($request->hasFile('avatar')) {
 
-        if (!empty($validated['password'])) {
-            $user->password = Hash::make($validated['password']);
+            $path = $request->file('avatar')->store('avatars', 'public');
+
+            $validated['avatar'] = $path;
         }
 
-        $user->save();
+        if (!empty($validated['password'])) {
+            $validated['password'] = Hash::make($validated['password']);
+        }
+
+        $user->update($validated);
 
         return response()->json([
             'message' => 'Utilisateur mis à jour avec succès.',
@@ -88,12 +102,12 @@ class UserController extends Controller
     /**
      * Supprimer un utilisateur
      */
-    public function destroy(User $user)
-    {
-        $user->delete();
+   public function destroy(User $user)
+{
+    $user->delete();
 
-        return response()->json([
-            'message' => 'Utilisateur supprimé avec succès.'
-        ]);
-    }
+    return response()->json([
+        'message' => 'User deleted successfully'
+    ]);
+}
 }

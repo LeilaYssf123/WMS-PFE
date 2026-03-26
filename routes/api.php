@@ -136,3 +136,9 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 Route::post('register', [AuthController::class, 'register']);
+
+Route::post('/check-email', [AuthController::class, 'checkEmail']);
+Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
+
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+Route::delete('/users/{user}', [UserController::class, 'destroy']);
