@@ -14,7 +14,8 @@ class ReceptionLine extends Model
         'article_id',
         'expected_qty',
         'received_qty',
-        'accepted_qty'
+        'accepted_qty',
+        'difference'
     ];
 
     public function reception()

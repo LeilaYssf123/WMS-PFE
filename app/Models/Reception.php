@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ReceptionStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+ use App\Models\Document;
 
 class Reception extends Model
 {
@@ -47,7 +48,7 @@ class Reception extends Model
         return $this->hasMany(ReceptionLine::class);
     }
 
-    use App\Models\Document;
+   
 
 public function documents()
 {
