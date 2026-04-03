@@ -29,23 +29,26 @@ use App\Http\Controllers\Api\OrderAllocationController;
 */
 
 Route::post('login', [AuthController::class, 'login']);
+Route::post('register', [AuthController::class, 'register']);
+Route::post('check-email', [AuthController::class, 'checkEmail']);
 
 /*
 |--------------------------------------------------------------------------
-| Protected Routes (auth:sanctum)
+| Protected Routes
 |--------------------------------------------------------------------------
 */
 
 Route::middleware('auth:sanctum')->group(function () {
 
-    // Current authenticated user
     Route::get('/me', function (Request $request) {
         return $request->user();
     });
 
+    Route::post('/logout', [AuthController::class, 'logout']);
+
     /*
     |--------------------------------------------------------------------------
-    | Users Management
+    | Users
     |--------------------------------------------------------------------------
     */
     Route::apiResource('users', UserController::class);
@@ -62,23 +65,32 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('locations', LocationController::class);
     Route::apiResource('stock-units', StockUnitController::class);
     Route::apiResource('suppliers', SupplierController::class);
-    Route::apiResource('receptions', ReceptionController::class);
-    Route::apiResource('reception-lines', ReceptionLineController::class);
 
     /*
     |--------------------------------------------------------------------------
-    | Inventory (WMS Core Module)
+    | Receptions
+    |--------------------------------------------------------------------------
+    */
+    Route::apiResource('receptions', ReceptionController::class);
+    Route::apiResource('reception-lines', ReceptionLineController::class);
+
+    Route::post('receptions/{reception}/at-quay', [ReceptionController::class, 'markAtQuay']);
+    Route::post('receptions/{reception}/start', [ReceptionController::class, 'startProcessing']);
+    Route::post('receptions/{reception}/complete', [ReceptionController::class, 'complete']);
+    Route::post('receptions/{reception}/cancel', [ReceptionController::class, 'cancel']);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Inventories
     |--------------------------------------------------------------------------
     */
     Route::apiResource('inventories', InventoryController::class);
 
-    // Inventory Lines
     Route::get('inventories/{inventory}/lines', [InventoryLineController::class, 'index']);
     Route::post('inventories/{inventory}/lines', [InventoryLineController::class, 'store']);
     Route::put('inventory-lines/{line}', [InventoryLineController::class, 'update']);
     Route::delete('inventory-lines/{line}', [InventoryLineController::class, 'destroy']);
 
-    // Inventory Workflow
     Route::post('inventories/{inventory}/launch', [InventoryController::class, 'launch']);
     Route::post('inventories/{inventory}/validate', [InventoryController::class, 'validateInventory']);
 
@@ -89,10 +101,8 @@ Route::middleware('auth:sanctum')->group(function () {
     */
     Route::apiResource('customer-orders', CustomerOrderController::class);
 
-    // nested lines
     Route::get('customer-orders/{order}/lines', [OrderLineController::class, 'index']);
     Route::post('customer-orders/{order}/lines', [OrderLineController::class, 'store']);
-
     Route::put('order-lines/{line}', [OrderLineController::class, 'update']);
     Route::delete('order-lines/{line}', [OrderLineController::class, 'destroy']);
 
@@ -108,7 +118,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('documents/{id}', [DocumentController::class, 'show']);
     Route::delete('documents/{id}', [DocumentController::class, 'destroy']);
 
-    // Delivery note
     Route::post('customer-orders/{order}/documents/delivery-note', [DocumentController::class, 'generateDeliveryNote']);
 
     /*
@@ -118,11 +127,9 @@ Route::middleware('auth:sanctum')->group(function () {
     */
     Route::get('customer-orders/{order}/packages', [PackageController::class, 'indexByOrder']);
     Route::post('customer-orders/{order}/packages', [PackageController::class, 'store']);
-
     Route::get('packages/{id}', [PackageController::class, 'show']);
     Route::put('packages/{id}', [PackageController::class, 'update']);
     Route::delete('packages/{id}', [PackageController::class, 'destroy']);
-
     Route::post('packages/{id}/documents/label', [PackageController::class, 'generateLabel']);
 
     /*
@@ -132,13 +139,4 @@ Route::middleware('auth:sanctum')->group(function () {
     */
     Route::post('order-allocations/{allocation}/pick', [OrderAllocationController::class, 'pick']);
     Route::post('order-allocations/{allocation}/unpick', [OrderAllocationController::class, 'unpick']);
-
 });
-
-Route::post('register', [AuthController::class, 'register']);
-
-Route::post('/check-email', [AuthController::class, 'checkEmail']);
-Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
-
-Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
-Route::delete('/users/{user}', [UserController::class, 'destroy']);
