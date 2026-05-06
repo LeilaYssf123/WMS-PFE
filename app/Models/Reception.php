@@ -25,7 +25,7 @@ class Reception extends Model
     protected $casts = [
         'expected_date' => 'date',
         'arrival_date'  => 'date',
-        'status'        => ReceptionStatus::class, // ✅ cast enum
+        'status' => ReceptionStatus::class,
     ];
 
     public function supplier()
@@ -53,5 +53,12 @@ class Reception extends Model
 public function documents()
 {
     return $this->morphMany(Document::class, 'documentable');
+}
+
+protected static function booted(): void
+{
+    static::deleting(function (Reception $reception) {
+        $reception->documents()->delete();
+    });
 }
 }

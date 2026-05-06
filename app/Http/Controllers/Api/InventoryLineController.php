@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Database\QueryException;
 use App\Services\InventoryService;
 use App\Models\InventoryLine;
 use App\Models\Inventory;
@@ -20,7 +21,7 @@ class InventoryLineController extends Controller
         $inv = Inventory::findOrFail($inventoryId);
 
         return response()->json(
-            InventoryLine::with(['article','location'])
+            InventoryLine::with(['article', 'location'])
                 ->where('inventory_id', $inv->id)
                 ->orderByDesc('id')
                 ->paginate(10)
@@ -32,25 +33,53 @@ class InventoryLineController extends Controller
     {
         $inv = Inventory::findOrFail($inventoryId);
 
-        if (!in_array($inv->status, ['DRAFT','IN_PROGRESS'], true)) {
-            return response()->json(['message' => 'Cannot add lines to validated inventory'], 422);
+        if (!in_array($inv->status, ['DRAFT', 'IN_PROGRESS'], true)) {
+            return response()->json([
+                'message' => 'Impossible d’ajouter des lignes à un inventaire déjà validé.'
+            ], 422);
         }
 
         $data = $request->validated();
 
-        $expected = $this->service->computeExpectedQty($data['article_id'], $data['location_id']);
-        $counted  = $data['counted_qty'] ?? 0;
+        // Vérification avant insertion pour éviter le message SQL brut
+        $alreadyExists = InventoryLine::where('inventory_id', $inv->id)
+            ->where('article_id', $data['article_id'])
+            ->where('location_id', $data['location_id'])
+            ->exists();
 
-        $line = InventoryLine::create([
-            'inventory_id' => $inv->id,
-            'article_id'   => $data['article_id'],
-            'location_id'  => $data['location_id'],
-            'expected_qty' => $expected,
-            'counted_qty'  => $counted,
-            'variance'     => $counted - $expected,
-        ]);
+        if ($alreadyExists) {
+            return response()->json([
+                'message' => 'Cette ligne existe déjà pour cet article et cette location dans cet inventaire.'
+            ], 422);
+        }
 
-        return response()->json($line, 201);
+        try {
+            $expected = $this->service->computeExpectedQty($data['article_id'], $data['location_id']);
+            $counted  = $data['counted_qty'] ?? 0;
+
+            $line = InventoryLine::create([
+                'inventory_id' => $inv->id,
+                'article_id'   => $data['article_id'],
+                'location_id'  => $data['location_id'],
+                'expected_qty' => $expected,
+                'counted_qty'  => $counted,
+                'variance'     => $counted - $expected,
+            ]);
+
+            return response()->json($line, 201);
+
+        } catch (QueryException $e) {
+            // Fallback si jamais la contrainte SQL se déclenche quand même
+            if ((int) $e->getCode() === 23000) {
+                return response()->json([
+                    'message' => 'Cette ligne existe déjà pour cet article et cette location dans cet inventaire.'
+                ], 422);
+            }
+
+            return response()->json([
+                'message' => 'Une erreur est survenue lors de l’ajout de la ligne d’inventaire.'
+            ], 500);
+        }
     }
 
     // modifier counted qty
@@ -60,7 +89,9 @@ class InventoryLineController extends Controller
         $inv = Inventory::findOrFail($line->inventory_id);
 
         if ($inv->status !== 'IN_PROGRESS') {
-            return response()->json(['message' => 'You can update counted_qty only when inventory is IN_PROGRESS'], 422);
+            return response()->json([
+                'message' => 'La quantité comptée ne peut être modifiée que lorsque l’inventaire est en cours.'
+            ], 422);
         }
 
         $counted = $request->validated()['counted_qty'];
@@ -80,10 +111,15 @@ class InventoryLineController extends Controller
         $inv = Inventory::findOrFail($line->inventory_id);
 
         if ($inv->status !== 'DRAFT') {
-            return response()->json(['message' => 'You can delete lines only when inventory is DRAFT'], 422);
+            return response()->json([
+                'message' => 'Les lignes ne peuvent être supprimées que lorsque l’inventaire est en brouillon.'
+            ], 422);
         }
 
         $line->delete();
-        return response()->json(['message' => 'Deleted successfully']);
+
+        return response()->json([
+            'message' => 'Suppression effectuée avec succès.'
+        ]);
     }
 }

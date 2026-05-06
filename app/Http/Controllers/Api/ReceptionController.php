@@ -2,14 +2,21 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\DocumentType;
 use App\Enums\ReceptionStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Reception;
+use App\Services\DocumentService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class ReceptionController extends Controller
 {
+    public function __construct(
+        private DocumentService $documentService
+    ) {}
+
     public function index()
     {
         return response()->json(
@@ -49,13 +56,17 @@ class ReceptionController extends Controller
         );
     }
 
-    public function show(Reception $reception)
-    {
-        return response()->json(
-            $reception->load(['supplier', 'quay', 'creator', 'lines.article'])
-        );
-    }
+public function show($id)
+{
+    $reception = Reception::with([
+        'supplier',
+        'quay',
+        'creator',
+        'lines.article'
+    ])->findOrFail($id);
 
+    return response()->json($reception);
+}
     public function update(Request $request, Reception $reception)
     {
         if ($this->isLocked($reception)) {
@@ -171,8 +182,8 @@ class ReceptionController extends Controller
         $hasGap = $reception->lines()
             ->where(function ($query) {
                 $query->whereColumn('accepted_qty', '<', 'expected_qty')
-                      ->orWhereColumn('received_qty', '<', 'expected_qty')
-                      ->orWhere('difference', '>', 0);
+                    ->orWhereColumn('received_qty', '<', 'expected_qty')
+                    ->orWhere('difference', '>', 0);
             })
             ->exists();
 
@@ -206,6 +217,59 @@ class ReceptionController extends Controller
             'message' => 'Réception annulée.',
             'data' => $reception->fresh()->load(['supplier', 'quay', 'creator', 'lines.article'])
         ]);
+    }
+
+    public function generateReceptionNote(Reception $reception)
+    {
+        $reception->load([
+            'supplier',
+            'quay',
+            'creator',
+            'lines.article',
+            'documents',
+        ]);
+
+        $existing = $this->documentService->getExistingDocument(
+            $reception,
+            DocumentType::BON_RECEPTION
+        );
+
+        if ($existing && $existing->file_path) {
+            return response()->json([
+                'message' => 'Bon de réception déjà existant',
+                'url' => $existing->url,
+                'document' => $existing,
+            ]);
+        }
+
+        $number = $this->documentService->nextNumber('BR');
+
+        $pdf = Pdf::loadView('pdf.reception-note', [
+            'reception' => $reception,
+            'number' => $number,
+            'date' => now()->format('Y-m-d'),
+        ]);
+
+        $filePath = $this->documentService->storePdf(
+            'reception-notes',
+            $number,
+            $pdf->output()
+        );
+
+        $document = $this->documentService->createForEntity(
+            $reception,
+            DocumentType::BON_RECEPTION,
+            $filePath,
+            $number,
+            'Génération initiale du bon de réception',
+            true
+        );
+
+        return response()->json([
+            'message' => 'Bon de réception généré',
+            'url' => $document->url,
+            'document' => $document,
+        ], 201);
     }
 
     private function statusValue(Reception $reception): string

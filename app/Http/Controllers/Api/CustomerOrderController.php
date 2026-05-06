@@ -31,10 +31,15 @@ class CustomerOrderController extends Controller
     }
 
     public function show($id)
-    {
-        $order = CustomerOrder::with(['client','lines.article'])->findOrFail($id);
-        return response()->json($order);
-    }
+{
+    $order = CustomerOrder::with([
+        'client',
+        'lines.article',
+        'allocations.stockUnit'
+    ])->findOrFail($id);
+
+    return response()->json($order);
+}
 
     public function update(UpdateCustomerOrderRequest $request, $id)
     {
@@ -86,6 +91,36 @@ public function ship($id)
     } catch (\RuntimeException $e) {
         return response()->json(['message' => $e->getMessage()], 422);
     }
+}
+
+public function simulate($id)
+{
+    $order = CustomerOrder::with('lines')->findOrFail($id);
+
+    try {
+        $result = $this->service->simulate($order);
+        return response()->json($result);
+    } catch (\Exception $e) {
+        return response()->json([
+            'message' => $e->getMessage()
+        ], 422);
+    }
+}
+public function predict($id)
+{
+    $order = CustomerOrder::findOrFail($id);
+
+    return response()->json(
+        $this->service->predictOrder($order)
+    );
+}
+public function analyze($id)
+{
+    $order = CustomerOrder::findOrFail($id);
+
+    return response()->json(
+        $this->service->analyzeOrder($order)
+    );
 }
 
 }

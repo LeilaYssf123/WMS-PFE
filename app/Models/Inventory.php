@@ -44,4 +44,14 @@ public function documents()
 {
     return $this->morphMany(Document::class, 'documentable');
 }
+
+public function launchedByUser()
+{
+    return $this->belongsTo(User::class, 'launched_by');
+}
+
+public function validatedByUser()
+{
+    return $this->belongsTo(User::class, 'validated_by');
+}
 }

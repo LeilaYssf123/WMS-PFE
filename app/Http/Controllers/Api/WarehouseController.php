@@ -17,8 +17,11 @@ class WarehouseController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'code' => ['required','string','max:50', 'unique:warehouses,code'],
-            'name' => ['required','string','max:255'],
+           'code' => ['required', 'string', 'max:50', 'unique:warehouses,code'],
+           'name' => ['required', 'string', 'max:255'],
+           'address' => ['nullable', 'string', 'max:255'],
+           'latitude' => ['nullable', 'numeric'],
+           'longitude' => ['nullable', 'numeric'],
         ]);
 
         $warehouse = Warehouse::create($validated);
@@ -31,15 +34,18 @@ class WarehouseController extends Controller
     }
 
     public function update(Request $request, Warehouse $warehouse)
-    {
-        $validated = $request->validate([
-            'code' => ['required','string','max:50', Rule::unique('warehouses','code')->ignore($warehouse->id)],
-            'name' => ['required','string','max:255'],
-        ]);
+{
+    $validated = $request->validate([
+        'code' => ['required', 'string', 'max:50', 'unique:warehouses,code,' . $warehouse->id],
+        'name' => ['required', 'string', 'max:255'],
+        'address' => ['nullable', 'string', 'max:255'],
+        'latitude' => ['nullable', 'numeric'],
+        'longitude' => ['nullable', 'numeric'],
+    ]);
 
-        $warehouse->update($validated);
-        return response()->json($warehouse);
-    }
+    $warehouse->update($validated);
+    return response()->json($warehouse);
+}
 
     public function destroy(Warehouse $warehouse)
     {

@@ -8,18 +8,27 @@ use App\Models\Inventory;
 use App\Http\Requests\StoreInventoryRequest;
 use App\Http\Requests\UpdateInventoryRequest;
 use Illuminate\Http\Request;
+use App\Enums\DocumentType;
+use App\Services\DocumentService;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class InventoryController extends Controller
 {
-     public function __construct(private InventoryService $service) {}
+    public function __construct(
+        private InventoryService $service,
+         private DocumentService $documentService) {}
 
     public function index()
     {
-        return response()->json(
-            Inventory::with('warehouse')
-                ->orderByDesc('id')
-                ->paginate(10)
-        );
+        $inventories = Inventory::with([
+                'warehouse',
+                'launchedByUser:id,name',
+                'validatedByUser:id,name',
+            ])
+            ->orderByDesc('id')
+            ->paginate(10);
+
+        return response()->json($inventories);
     }
 
     public function store(StoreInventoryRequest $request)
@@ -29,12 +38,25 @@ class InventoryController extends Controller
             ['status' => 'DRAFT']
         ));
 
+        $inv->load([
+            'warehouse',
+            'launchedByUser:id,name',
+            'validatedByUser:id,name',
+        ]);
+
         return response()->json($inv, 201);
     }
 
     public function show($id)
     {
-        $inv = Inventory::with(['warehouse','lines.article','lines.location'])->findOrFail($id);
+        $inv = Inventory::with([
+            'warehouse',
+            'lines.article',
+            'lines.location',
+            'launchedByUser:id,name',
+            'validatedByUser:id,name',
+        ])->findOrFail($id);
+
         return response()->json($inv);
     }
 
@@ -43,10 +65,19 @@ class InventoryController extends Controller
         $inv = Inventory::findOrFail($id);
 
         if ($inv->status !== 'DRAFT') {
-            return response()->json(['message' => 'Only DRAFT inventory can be updated'], 422);
+            return response()->json([
+                'message' => 'Only DRAFT inventory can be updated'
+            ], 422);
         }
 
         $inv->update($request->validated());
+
+        $inv->load([
+            'warehouse',
+            'launchedByUser:id,name',
+            'validatedByUser:id,name',
+        ]);
+
         return response()->json($inv);
     }
 
@@ -55,40 +86,115 @@ class InventoryController extends Controller
         $inv = Inventory::findOrFail($id);
 
         if ($inv->status !== 'DRAFT') {
-            return response()->json(['message' => 'Only DRAFT inventory can be deleted'], 422);
+            return response()->json([
+                'message' => 'Only DRAFT inventory can be deleted'
+            ], 422);
         }
 
         $inv->delete();
-        return response()->json(['message' => 'Deleted successfully']);
+
+        return response()->json([
+            'message' => 'Deleted successfully'
+        ]);
     }
 
-    // ✅ Action métier: launch
     public function launch(Request $request, $id)
     {
         $inv = Inventory::findOrFail($id);
 
-        // si tu utilises auth: $userId = auth()->id();
-        $userId = $request->user()?->id ?? 1; // fallback dev
+        $userId = $request->user()?->id ?? 1;
 
         try {
             $inv = $this->service->launch($inv, $userId);
+
+            $inv->load([
+                'warehouse',
+                'launchedByUser:id,name',
+                'validatedByUser:id,name',
+            ]);
+
             return response()->json($inv);
         } catch (\RuntimeException $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
+            return response()->json([
+                'message' => $e->getMessage()
+            ], 422);
         }
     }
 
-    // ✅ Action métier: validate
     public function validateInventory(Request $request, $id)
     {
         $inv = Inventory::findOrFail($id);
+
         $userId = $request->user()?->id ?? 1;
 
         try {
             $inv = $this->service->validate($inv, $userId);
+
+            $inv->load([
+                'warehouse',
+                'launchedByUser:id,name',
+                'validatedByUser:id,name',
+            ]);
+
             return response()->json($inv);
         } catch (\RuntimeException $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
+            return response()->json([
+                'message' => $e->getMessage()
+            ], 422);
         }
     }
+
+    public function generateInventoryReport(Inventory $inventory)
+{
+    $inventory->load([
+        'warehouse',
+        'lines.article',
+        'lines.location',
+        'launchedByUser:id,name',
+        'validatedByUser:id,name',
+        'documents',
+    ]);
+
+    $existing = $this->documentService->getExistingDocument(
+        $inventory,
+        DocumentType::INVENTORY_REPORT
+    );
+
+    if ($existing && $existing->file_path) {
+        return response()->json([
+            'message' => 'Rapport inventaire déjà existant',
+            'url' => $existing->url,
+            'document' => $existing,
+        ]);
+    }
+
+    $number = $this->documentService->nextNumber('INV');
+
+    $pdf = Pdf::loadView('pdf.inventory-report', [
+        'inventory' => $inventory,
+        'number' => $number,
+        'date' => now()->format('Y-m-d'),
+    ]);
+
+    $filePath = $this->documentService->storePdf(
+        'inventory-reports',
+        $number,
+        $pdf->output()
+    );
+
+    $document = $this->documentService->createForEntity(
+        $inventory,
+        DocumentType::INVENTORY_REPORT,
+        $filePath,
+        $number,
+        'Génération initiale du rapport inventaire',
+        true
+    );
+
+    return response()->json([
+        'message' => 'Rapport inventaire généré',
+        'url' => $document->url,
+        'document' => $document,
+    ], 201);
+}
 }
