@@ -81,22 +81,22 @@ class InventoryController extends Controller
         return response()->json($inv);
     }
 
-    public function destroy($id)
-    {
-        $inv = Inventory::findOrFail($id);
+   public function destroy($id)
+{
+    $inv = Inventory::findOrFail($id);
 
-        if ($inv->status !== 'DRAFT') {
-            return response()->json([
-                'message' => 'Only DRAFT inventory can be deleted'
-            ], 422);
-        }
-
-        $inv->delete();
-
+    if ($inv->status !== 'DRAFT') {
         return response()->json([
-            'message' => 'Deleted successfully'
-        ]);
+            'message' => 'Only DRAFT inventory can be deleted'
+        ], 422);
     }
+
+    $inv->delete();
+
+    return response()->json([
+        'message' => 'Inventaire archivé'
+    ]);
+}
 
     public function launch(Request $request, $id)
     {
@@ -196,5 +196,25 @@ class InventoryController extends Controller
         'url' => $document->url,
         'document' => $document,
     ], 201);
+}
+public function trashed()
+{
+    return response()->json(
+        Inventory::onlyTrashed()
+            ->with(['warehouse', 'launchedByUser:id,name', 'validatedByUser:id,name'])
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $inv = Inventory::onlyTrashed()->findOrFail($id);
+    $inv->restore();
+
+    return response()->json([
+        'message' => 'Inventaire restauré avec succès',
+        'inventory' => $inv->load(['warehouse', 'launchedByUser:id,name', 'validatedByUser:id,name'])
+    ]);
 }
 }

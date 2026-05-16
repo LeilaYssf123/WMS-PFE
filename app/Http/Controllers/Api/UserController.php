@@ -279,4 +279,34 @@ class UserController extends Controller
             'user' => $user
         ]);
     }
+
+    public function trashed()
+{
+    return response()->json(
+        User::onlyTrashed()
+            ->select(
+                'id',
+                'name',
+                'email',
+                'cin',
+                'role',
+                'status',
+                'avatar',
+                'deleted_at'
+            )
+            ->latest('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $user = User::onlyTrashed()->findOrFail($id);
+    $user->restore();
+
+    return response()->json([
+        'message' => 'User restored successfully',
+        'user' => $user
+    ]);
+}
 }

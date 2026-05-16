@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CustomerOrder extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'number',
         'client_id',
@@ -24,19 +27,19 @@ class CustomerOrder extends Model
     {
         return $this->hasMany(OrderLine::class);
     }
+
     public function documents()
-{
-    return $this->morphMany(Document::class, 'documentable');
-}
+    {
+        return $this->morphMany(Document::class, 'documentable');
+    }
 
-public function packages()
-{
-    return $this->hasMany(Package::class);
-}
+    public function packages()
+    {
+        return $this->hasMany(Package::class);
+    }
 
-public function allocations()
-{
-    return $this->hasMany(OrderAllocation::class, 'customer_order_id');
-}
-
+    public function allocations()
+    {
+        return $this->hasMany(OrderAllocation::class, 'customer_order_id');
+    }
 }

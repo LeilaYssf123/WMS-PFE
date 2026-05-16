@@ -91,26 +91,26 @@ public function show($id)
         );
     }
 
-    public function destroy(Reception $reception)
-    {
-        if ($this->isLocked($reception)) {
-            return response()->json([
-                'message' => 'Réception clôturée ou annulée. Suppression interdite.'
-            ], 422);
-        }
-
-        if ($reception->lines()->exists()) {
-            return response()->json([
-                'message' => 'Impossible de supprimer une réception qui contient déjà des lignes.'
-            ], 422);
-        }
-
-        $reception->delete();
-
+  public function destroy(Reception $reception)
+{
+    if ($this->isLocked($reception)) {
         return response()->json([
-            'message' => 'Réception supprimée'
-        ]);
+            'message' => 'Réception clôturée ou annulée. Suppression interdite.'
+        ], 422);
     }
+
+    if ($reception->lines()->exists()) {
+        return response()->json([
+            'message' => 'Impossible de supprimer une réception qui contient déjà des lignes.'
+        ], 422);
+    }
+
+    $reception->delete();
+
+    return response()->json([
+        'message' => 'Réception archivée'
+    ]);
+}
 
     public function markAtQuay(Reception $reception)
     {
@@ -287,4 +287,25 @@ public function show($id)
             ReceptionStatus::CANCELLED->value,
         ], true);
     }
+
+    public function trashed()
+{
+    return response()->json(
+        Reception::onlyTrashed()
+            ->with(['supplier', 'quay', 'creator', 'lines.article'])
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $reception = Reception::onlyTrashed()->findOrFail($id);
+    $reception->restore();
+
+    return response()->json([
+        'message' => 'Réception restaurée avec succès',
+        'reception' => $reception->load(['supplier', 'quay', 'creator', 'lines.article'])
+    ]);
+}
 }

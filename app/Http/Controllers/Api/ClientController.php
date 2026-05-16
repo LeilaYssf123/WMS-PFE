@@ -57,4 +57,24 @@ class ClientController extends Controller
 
         return response()->json(['message' => 'Client supprimé']);
     }
+
+    public function trashed()
+{
+    return response()->json(
+        Client::onlyTrashed()
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $client = Client::onlyTrashed()->findOrFail($id);
+    $client->restore();
+
+    return response()->json([
+        'message' => 'Client restauré avec succès',
+        'client' => $client
+    ]);
+}
 }

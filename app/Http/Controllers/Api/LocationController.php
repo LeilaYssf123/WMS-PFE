@@ -48,9 +48,33 @@ class LocationController extends Controller
         return $location;
     }
 
-    public function destroy(Location $location)
-    {
-        $location->delete();
-        return response()->json(['message' => 'Emplacement supprimé']);
-    }
+   public function destroy(Location $location)
+{
+    $location->delete();
+
+    return response()->json([
+        'message' => 'Emplacement archivé'
+    ]);
+}
+
+    public function trashed()
+{
+    return response()->json(
+        Location::onlyTrashed()
+            ->with('zone')
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $location = Location::onlyTrashed()->findOrFail($id);
+    $location->restore();
+
+    return response()->json([
+        'message' => 'Emplacement restauré avec succès',
+        'location' => $location
+    ]);
+}
 }

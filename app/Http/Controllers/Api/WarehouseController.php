@@ -48,8 +48,31 @@ class WarehouseController extends Controller
 }
 
     public function destroy(Warehouse $warehouse)
-    {
-        $warehouse->delete();
-        return response()->json(['message' => 'Entrepôt supprimé']);
-    }
+{
+    $warehouse->delete();
+
+    return response()->json([
+        'message' => 'Entrepôt archivé'
+    ]);
+}
+
+    public function trashed()
+{
+    return response()->json(
+        Warehouse::onlyTrashed()
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $warehouse = Warehouse::onlyTrashed()->findOrFail($id);
+    $warehouse->restore();
+
+    return response()->json([
+        'message' => 'Entrepôt restauré avec succès',
+        'warehouse' => $warehouse
+    ]);
+}
 }

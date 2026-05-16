@@ -119,21 +119,21 @@ class ReceptionLineController extends Controller
     }
 
     public function destroy(ReceptionLine $receptionLine)
-    {
-        $receptionLine->load('reception');
+{
+    $receptionLine->load('reception');
 
-        if ($this->isLocked($receptionLine->reception)) {
-            return response()->json([
-                'message' => 'Impossible de supprimer une ligne d’une réception clôturée ou annulée.'
-            ], 422);
-        }
-
-        $receptionLine->delete();
-
+    if ($this->isLocked($receptionLine->reception)) {
         return response()->json([
-            'message' => 'Ligne réception supprimée'
-        ]);
+            'message' => 'Impossible de supprimer une ligne d’une réception clôturée ou annulée.'
+        ], 422);
     }
+
+    $receptionLine->delete();
+
+    return response()->json([
+        'message' => 'Ligne réception archivée'
+    ]);
+}
 
     private function isLocked(?Reception $reception): bool
     {
@@ -151,4 +151,25 @@ class ReceptionLineController extends Controller
             ReceptionStatus::CANCELLED->value,
         ], true);
     }
+
+    public function trashed()
+{
+    return response()->json(
+        ReceptionLine::onlyTrashed()
+            ->with(['reception', 'article'])
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $line = ReceptionLine::onlyTrashed()->findOrFail($id);
+    $line->restore();
+
+    return response()->json([
+        'message' => 'Ligne réception restaurée avec succès',
+        'line' => $line->load(['reception', 'article'])
+    ]);
+}
 }

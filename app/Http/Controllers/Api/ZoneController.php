@@ -45,8 +45,32 @@ class ZoneController extends Controller
     }
 
     public function destroy(Zone $zone)
-    {
-        $zone->delete();
-        return response()->json(['message' => 'Zone supprimée']);
-    }
+{
+    $zone->delete();
+
+    return response()->json([
+        'message' => 'Zone archivée'
+    ]);
+}
+
+    public function trashed()
+{
+    return response()->json(
+        Zone::onlyTrashed()
+            ->with('warehouse')
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $zone = Zone::onlyTrashed()->findOrFail($id);
+    $zone->restore();
+
+    return response()->json([
+        'message' => 'Zone restaurée avec succès',
+        'zone' => $zone
+    ]);
+}
 }

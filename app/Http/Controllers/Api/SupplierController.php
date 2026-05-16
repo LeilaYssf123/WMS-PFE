@@ -46,8 +46,31 @@ class SupplierController extends Controller
     }
 
     public function destroy(Supplier $supplier)
-    {
-        $supplier->delete();
-        return response()->json(['message' => 'Supplier supprimé']);
-    }
+{
+    $supplier->delete();
+
+    return response()->json([
+        'message' => 'Fournisseur archivé'
+    ]);
+}
+
+    public function trashed()
+{
+    return response()->json(
+        Supplier::onlyTrashed()
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $supplier = Supplier::onlyTrashed()->findOrFail($id);
+    $supplier->restore();
+
+    return response()->json([
+        'message' => 'Fournisseur restauré avec succès',
+        'supplier' => $supplier
+    ]);
+}
 }

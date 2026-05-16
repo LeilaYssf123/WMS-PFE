@@ -1,12 +1,14 @@
 <?php
 
 namespace App\Models;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class StockUnit extends Model
 {
-   use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'article_id',
@@ -19,7 +21,7 @@ class StockUnit extends Model
         'status',
     ];
 
- protected $casts = [
+    protected $casts = [
         'entryDate' => 'date',
         'expiryDate' => 'date',
     ];
@@ -35,7 +37,7 @@ class StockUnit extends Model
     }
 
     public function allocations()
-{
-    return $this->hasMany(OrderAllocation::class, 'stock_unit_id');
-}
+    {
+        return $this->hasMany(OrderAllocation::class, 'stock_unit_id');
+    }
 }

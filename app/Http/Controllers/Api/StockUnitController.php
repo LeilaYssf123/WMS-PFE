@@ -59,8 +59,32 @@ class StockUnitController extends Controller
     }
 
     public function destroy(StockUnit $stockUnit)
-    {
-        $stockUnit->delete();
-        return response()->json(['message' => 'Stock supprimé']);
-    }
+{
+    $stockUnit->delete();
+
+    return response()->json([
+        'message' => 'Stock archivé'
+    ]);
+}
+
+    public function trashed()
+{
+    return response()->json(
+        StockUnit::onlyTrashed()
+            ->with(['article', 'location'])
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $stockUnit = StockUnit::onlyTrashed()->findOrFail($id);
+    $stockUnit->restore();
+
+    return response()->json([
+        'message' => 'Stock restauré avec succès',
+        'stock_unit' => $stockUnit
+    ]);
+}
 }

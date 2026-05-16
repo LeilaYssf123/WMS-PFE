@@ -53,17 +53,22 @@ class CustomerOrderController extends Controller
         return response()->json($order);
     }
 
-    public function destroy($id)
-    {
-        $order = CustomerOrder::findOrFail($id);
+   public function destroy($id)
+{
+    $order = CustomerOrder::findOrFail($id);
 
-        if ($order->status !== 'DRAFT') {
-            return response()->json(['message' => 'Only DRAFT order can be deleted'], 422);
-        }
-
-        $order->delete();
-        return response()->json(['message' => 'Deleted successfully']);
+    if ($order->status !== 'DRAFT') {
+        return response()->json([
+            'message' => 'Only DRAFT order can be deleted'
+        ], 422);
     }
+
+    $order->delete();
+
+    return response()->json([
+        'message' => 'Commande client archivée'
+    ]);
+}
     
 
     public function __construct(private OrderService $service) {}
@@ -121,6 +126,27 @@ public function analyze($id)
     return response()->json(
         $this->service->analyzeOrder($order)
     );
+}
+
+public function trashed()
+{
+    return response()->json(
+        CustomerOrder::onlyTrashed()
+            ->with('client')
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $order = CustomerOrder::onlyTrashed()->findOrFail($id);
+    $order->restore();
+
+    return response()->json([
+        'message' => 'Commande client restaurée avec succès',
+        'order' => $order->load('client')
+    ]);
 }
 
 }

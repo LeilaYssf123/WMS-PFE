@@ -105,21 +105,42 @@ class InventoryLineController extends Controller
         return response()->json($line);
     }
 
-    public function destroy($lineId)
-    {
-        $line = InventoryLine::findOrFail($lineId);
-        $inv = Inventory::findOrFail($line->inventory_id);
+  public function destroy($lineId)
+{
+    $line = InventoryLine::findOrFail($lineId);
+    $inv = Inventory::findOrFail($line->inventory_id);
 
-        if ($inv->status !== 'DRAFT') {
-            return response()->json([
-                'message' => 'Les lignes ne peuvent être supprimées que lorsque l’inventaire est en brouillon.'
-            ], 422);
-        }
-
-        $line->delete();
-
+    if ($inv->status !== 'DRAFT') {
         return response()->json([
-            'message' => 'Suppression effectuée avec succès.'
-        ]);
+            'message' => 'Les lignes ne peuvent être supprimées que lorsque l’inventaire est en brouillon.'
+        ], 422);
     }
+
+    $line->delete();
+
+    return response()->json([
+        'message' => 'Ligne inventaire archivée'
+    ]);
+}
+
+    public function trashed()
+{
+    return response()->json(
+        InventoryLine::onlyTrashed()
+            ->with(['inventory', 'article', 'location'])
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $line = InventoryLine::onlyTrashed()->findOrFail($id);
+    $line->restore();
+
+    return response()->json([
+        'message' => 'Ligne inventaire restaurée avec succès',
+        'line' => $line->load(['inventory', 'article', 'location'])
+    ]);
+}
 }

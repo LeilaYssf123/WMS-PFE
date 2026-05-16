@@ -1,12 +1,14 @@
 <?php
 
 namespace App\Models;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Client extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'code',
@@ -16,8 +18,9 @@ class Client extends Model
         'email',
         'phone',
     ];
+
     public function orders()
-{
-    return $this->hasMany(CustomerOrder::class);
-}
+    {
+        return $this->hasMany(CustomerOrder::class);
+    }
 }

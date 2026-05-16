@@ -63,10 +63,32 @@ class ArticleController extends Controller
         return response()->json($article);
     }
 
-    public function destroy(Article $article)
-    {
-        $article->delete();
+   public function destroy(Article $article)
+{
+    $article->delete();
 
-        return response()->json(['message' => 'Article supprimé']);
-    }
+    return response()->json([
+        'message' => 'Article archivé'
+    ]);
+}
+
+    public function trashed()
+{
+    return response()->json(
+        Article::onlyTrashed()
+            ->orderByDesc('deleted_at')
+            ->get()
+    );
+}
+
+public function restore($id)
+{
+    $article = Article::onlyTrashed()->findOrFail($id);
+    $article->restore();
+
+    return response()->json([
+        'message' => 'Article restauré avec succès',
+        'article' => $article
+    ]);
+}
 }
